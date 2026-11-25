@@ -99,7 +99,14 @@ impl Renderer {
 
     /// Process a BMS file, outputting an audio preview file.
     pub fn process_bms_file(&self, args: &Args) -> Result<(), AudioError> {
-        let preview_path = self.base_path.join(&args.preview_file);
+        // Handle origin rendering appropriately for testing purposes
+        let base_path = if !args.render_to_origin {
+            &self.base_path
+        } else {
+            &PathBuf::new()
+        };
+        
+        let preview_path = base_path.join(&args.preview_file);
         // If the BMS file has a preview set, then that'll be played by default, regardless of if we generate a preview.
         if let Some(_) = self.bms.music_info.preview_music {
             return Ok(());

@@ -26,7 +26,7 @@ pub struct Args {
     #[arg(long)]
     pub start_p: Option<f64>,
 
-    /// The starting time of the preview (percentage of song)
+    /// The ending time of the preview (percentage of song)
     #[arg(long)]
     pub end_p: Option<f64>,
 
@@ -62,9 +62,13 @@ pub struct Args {
     #[arg(long, default_value_t = false)]
     pub serial: bool,
 
-    /// Render each chart in a folder. Only one preview file will be generated - it will be overwritten by itself.
+    /// For testing. Render each chart in a folder. Only one preview file will be generated - it will be overwritten by itself.
     #[arg(long, default_value_t = false)]
     pub render_duplicates: bool,
+
+    /// For testing. Render chart to the folder the command is being run from.
+    #[arg(long, default_value_t = false)]
+    pub render_to_origin: bool,
 }
 
 use errors::ProcessError;

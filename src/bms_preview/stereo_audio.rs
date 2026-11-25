@@ -142,7 +142,9 @@ impl MulAssign<f32> for StereoSample {
 impl StereoAudio {
     /// Create a blank stereo audio of a certain length.
     pub fn new(length: f64, sample_rate: u32) -> Self {
-        let samples = length * STEREO_CHANNELS as f64 * sample_rate as f64;
+        let samples = length * sample_rate as f64;
+        
+        println!("requested stereoaudio of length {}, sample rate {}, total samples {}", length, sample_rate, samples);
 
         Self {
             buffer: vec![Default::default(); samples as usize + 1],
