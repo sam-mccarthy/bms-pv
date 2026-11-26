@@ -144,8 +144,6 @@ impl StereoAudio {
     pub fn new(length: f64, sample_rate: u32) -> Self {
         let samples = length * sample_rate as f64;
         
-        println!("requested stereoaudio of length {}, sample rate {}, total samples {}", length, sample_rate, samples);
-
         Self {
             buffer: vec![Default::default(); samples as usize + 1],
             sample_rate: sample_rate,
@@ -332,17 +330,22 @@ impl StereoAudio {
         // Negative offset will cut off the start of the added audio.
         let raw_offset = self.time_to_samples(offset);
 
-        let mut dst_offset = raw_offset.abs() as usize;
-        let mut src_offset = dst_offset;
+        let dst_offset: usize;
+        let src_offset: usize;
 
         // If the raw offset is positive, then we want destination offset equal to raw offset
         // and source offset to be set to zero. If it's negative, then we want destination offset at 0
         // and we want the source offset to cut off the beginning of the source audio.
-        if raw_offset >= 0 && dst_offset < self.buffer.len() {
+        if raw_offset >= 0 {
+            dst_offset = raw_offset as usize;
             src_offset = 0;
-        } else if raw_offset < 0 && src_offset < rhs.buffer.len() {
-            dst_offset = 0;
         } else {
+            dst_offset = 0;
+            src_offset = raw_offset.abs() as usize;
+        }
+
+        // Ensure that the offsets are within bounds
+        if dst_offset >= self.buffer.len() || src_offset >= rhs.buffer.len() {
             return Ok(());
         }
 
