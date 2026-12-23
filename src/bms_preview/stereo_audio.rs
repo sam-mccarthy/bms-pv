@@ -1,23 +1,22 @@
-use std::{
-    fs::File,
-    num::{NonZeroU8, NonZeroU32},
-    ops::{Add, AddAssign, Mul, MulAssign},
-    path::{Path, PathBuf},
-};
+use std::fs::File;
+use std::num::{NonZeroU8, NonZeroU32};
+use std::ops::{Add, AddAssign, Mul, MulAssign};
+use std::path::{Path, PathBuf};
 
 use audioadapter_buffers::direct::SequentialSliceOfVecs;
 use itertools::Itertools;
 use rubato::{Fft, FixedSync, Resampler};
-use symphonia::core::{
-    codecs::audio::AudioDecoderOptions, formats::{FormatOptions, FormatReader, Track, probe::Hint}, io::MediaSourceStream, meta::MetadataOptions,
-};
+use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, FormatReader, Track};
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::MetadataOptions;
 use vorbis_rs::VorbisEncoderBuilder;
 
 use crate::bms_preview::errors::AudioError::{self, AudioDetailsError};
 
 const STEREO_CHANNELS: usize = 2;
 const RESAMPLING_CHUNK_SIZE: usize = 1024;
-const RESAMPLING_SUB_CHUNKS: usize = 1;
 const ENCODING_CHUNK_SIZE: usize = 1024;
 
 /// Find an audio file by path, but allow other valid audio extensions to pass
@@ -79,8 +78,10 @@ impl Probe {
         // Probe audio information
         let probed =
             symphonia::default::get_probe().probe(&hint, mss, format_opts, metadata_opts)?;
-            
-        let track = probed.default_track(symphonia::core::formats::TrackType::Audio).unwrap();
+
+        let track = probed
+            .default_track(symphonia::core::formats::TrackType::Audio)
+            .unwrap();
 
         Ok(Probe {
             track: track.clone(),
@@ -90,7 +91,12 @@ impl Probe {
 
     /// Get the length of an audio file.
     pub fn get_length(&self) -> Option<f64> {
-        Some(self.track.time_base?.calc_duration(self.track.duration?)?.as_secs_f64())
+        Some(
+            self.track
+                .time_base?
+                .calc_duration(self.track.duration?)?
+                .as_secs_f64(),
+        )
     }
 }
 
@@ -145,7 +151,7 @@ impl StereoAudio {
 
         let codec_params = probe.track.codec_params.ok_or(AudioDetailsError())?;
         let audio_params = codec_params.audio().ok_or(AudioDetailsError())?;
-        
+
         // Get vital codec information
         let channels = audio_params
             .channels
@@ -179,7 +185,7 @@ impl StereoAudio {
                 if packet.track_id != track_id {
                     continue;
                 }
-    
+
                 // Decode the packet and add it to the buffer.
                 match decoder.decode(&packet) {
                     Ok(audio_buf) => {
@@ -260,19 +266,17 @@ impl StereoAudio {
         let left_out = &output[0];
         let right_out = &output[1];
 
-        Ok(
-            StereoAudio {
-                buffer: left_out
-                    .iter()
-                    .zip(right_out.iter())
-                    .map(|(left, right)| StereoSample {
-                        left: *left,
-                        right: *right,
-                    })
-                    .collect(),
-                sample_rate: desired_rate as u32
-            }
-        )
+        Ok(StereoAudio {
+            buffer: left_out
+                .iter()
+                .zip(right_out.iter())
+                .map(|(left, right)| StereoSample {
+                    left: *left,
+                    right: *right,
+                })
+                .collect(),
+            sample_rate: desired_rate as u32,
+        })
     }
 
     pub fn fade(&mut self, fade_in_time: f64, fade_out_time: f64) {

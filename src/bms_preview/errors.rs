@@ -1,5 +1,6 @@
 use audioadapter_buffers::SizeError;
-use bms_rs::bms::{parse::ParseError, prelude::SourceRangeMixin};
+use bms_rs::bms::parse::ParseError;
+use bms_rs::bms::prelude::SourceRangeMixin;
 use rubato::{ResampleError, ResamplerConstructionError};
 use std::io;
 use thiserror::Error;

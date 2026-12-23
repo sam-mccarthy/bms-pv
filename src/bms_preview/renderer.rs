@@ -7,14 +7,12 @@ use bms_rs::bms::model::Bms;
 use bms_rs::bms::prelude::KeyLayoutBeat;
 use bms_rs::bms::{default_config, parse_bms};
 use bms_rs::bmson::Bmson;
-use bms_rs::chart::event::BmsEvent::BgmVolumeChange;
-use bms_rs::chart::event::BmsEvent::KeyVolumeChange;
+use bms_rs::chart::event::BmsEvent::{BgmVolumeChange, KeyVolumeChange};
 use bms_rs::chart::event::ChartEvent;
 use bms_rs::chart::process::Process;
 use chardetng::EncodingDetector;
 use std::fs;
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct Renderer {
     bms: Bms,
@@ -138,15 +136,15 @@ impl Renderer {
             let Ok(audio) = audio_cache.get(&path) else {
                 return;
             };
-            
+
             let _ = render.add(&audio, time - start, volume as f32);
         });
-        
+
         // Fade the start and end, set the volume, and output the final preview audio.
         render.fade(args.fade_in, args.fade_out);
         render.attenuate(args.volume / 100.0);
         render.encode(preview_path, args.mono_audio)?;
-            
+
         Ok(())
     }
 

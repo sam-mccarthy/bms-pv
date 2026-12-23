@@ -114,33 +114,31 @@ pub fn process_folder(song_folder: &PathBuf, args: &Args) -> Result<(), ProcessE
     // Track folders that have been explored to avoid rendering same song multiple times
     let mut explored_folders: HashSet<PathBuf> = HashSet::new();
     // Get all song files (by extension) in the song folder
-    let bms_files = WalkDir::new(song_folder)
-        .into_iter()
-        .filter_map(|file| {
-            let Ok(file) = file else { return None };
+    let bms_files = WalkDir::new(song_folder).into_iter().filter_map(|file| {
+        let Ok(file) = file else { return None };
 
-            let path = file.path();
-            let parent = path.parent()?.to_path_buf();
-            let Some(extension) = path.extension() else {
-                return None;
-            };
+        let path = file.path();
+        let parent = path.parent()?.to_path_buf();
+        let Some(extension) = path.extension() else {
+            return None;
+        };
 
-            // Check if the extension if one of the valid BMS extensions
-            let is_valid = VALID_EXTS
-                .iter()
-                .any(|valid_ext| valid_ext == &extension.to_string_lossy());
-            // If the path is a file, is valid, and is in a folder that hasn't been explored, then
-            // we'll add it to the collection.
-            if path.is_file() && is_valid && !explored_folders.contains(&parent) {
-                if !args.render_duplicates {
-                    explored_folders.insert(parent);
-                }
-
-                Some(file)
-            } else {
-                None
+        // Check if the extension if one of the valid BMS extensions
+        let is_valid = VALID_EXTS
+            .iter()
+            .any(|valid_ext| valid_ext == &extension.to_string_lossy());
+        // If the path is a file, is valid, and is in a folder that hasn't been explored, then
+        // we'll add it to the collection.
+        if path.is_file() && is_valid && !explored_folders.contains(&parent) {
+            if !args.render_duplicates {
+                explored_folders.insert(parent);
             }
-        });
+
+            Some(file)
+        } else {
+            None
+        }
+    });
 
     // Iterate over songs in parallel
     if !args.serial {

@@ -1,6 +1,8 @@
-use std::{collections::HashMap, path::{Path, PathBuf}};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
-use crate::bms_preview::{errors::AudioError, stereo_audio::{Probe, StereoAudio}};
+use crate::bms_preview::errors::AudioError;
+use crate::bms_preview::stereo_audio::{Probe, StereoAudio};
 
 #[derive(Default)]
 pub struct StereoCache {
@@ -15,30 +17,40 @@ impl<'a> StereoCache {
 
     pub fn get_sample_rate(self: &mut Self, path: &Path) -> Result<u32, AudioError> {
         if !self.probe_cache.contains_key(path) {
-            self.probe_cache.insert(path.to_path_buf(), Probe::new(&path)?);
+            self.probe_cache
+                .insert(path.to_path_buf(), Probe::new(&path)?);
         }
-        
+
         if let Some(probe) = self.probe_cache.get(path) {
-            let codec_params = probe.track.codec_params.as_ref().ok_or(AudioError::AudioDetailsError())?;
-            let audio_params = codec_params.audio().ok_or(AudioError::AudioDetailsError())?;
-            audio_params.sample_rate.ok_or(AudioError::AudioDetailsError())
+            let codec_params = probe
+                .track
+                .codec_params
+                .as_ref()
+                .ok_or(AudioError::AudioDetailsError())?;
+            let audio_params = codec_params
+                .audio()
+                .ok_or(AudioError::AudioDetailsError())?;
+            audio_params
+                .sample_rate
+                .ok_or(AudioError::AudioDetailsError())
         } else {
             Err(AudioError::ProbeMissingError())
         }
     }
-    
+
     pub fn get_length(self: &mut Self, path: &Path) -> Result<f64, AudioError> {
         if !self.probe_cache.contains_key(path) {
-            self.probe_cache.insert(path.to_path_buf(), Probe::new(&path)?);
+            self.probe_cache
+                .insert(path.to_path_buf(), Probe::new(&path)?);
         }
-        
+
         if let Some(probe) = self.probe_cache.get(path) {
             probe.get_length().ok_or(AudioError::AudioDetailsError())
         } else {
             Err(AudioError::ProbeMissingError())
         }
     }
-    
+
     pub fn get(self: &mut Self, path: &Path) -> Result<&StereoAudio, AudioError> {
         if !self.audio_cache.contains_key(path) {
             let probe = Probe::new(&path)?;
