@@ -153,11 +153,11 @@ impl Renderer {
     /// Decode a string.
     fn decode(bytes: &Vec<u8>) -> Result<String, RendererError> {
         // Create a new detector and feed it the byte sequence
-        let mut detector = EncodingDetector::new();
+        let mut detector = EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
         detector.feed(&bytes, true);
 
         // Guess the encoding and decode it
-        let encoding = detector.guess(None, true);
+        let encoding = detector.guess(None, chardetng::Utf8Detection::Allow);
         let (source, _, failure) = encoding.decode(bytes);
 
         if !failure {

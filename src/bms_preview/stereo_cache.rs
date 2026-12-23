@@ -19,7 +19,9 @@ impl<'a> StereoCache {
         }
         
         if let Some(probe) = self.probe_cache.get(path) {
-            probe.track.codec_params.sample_rate.ok_or(AudioError::AudioDetailsError())
+            let codec_params = probe.track.codec_params.as_ref().ok_or(AudioError::AudioDetailsError())?;
+            let audio_params = codec_params.audio().ok_or(AudioError::AudioDetailsError())?;
+            audio_params.sample_rate.ok_or(AudioError::AudioDetailsError())
         } else {
             Err(AudioError::ProbeMissingError())
         }

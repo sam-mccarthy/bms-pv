@@ -9,11 +9,11 @@ use audioadapter_buffers::direct::SequentialSliceOfVecs;
 use itertools::Itertools;
 use rubato::{Fft, FixedSync, Resampler};
 use symphonia::core::{
-    audio::SampleBuffer, codecs::DecoderOptions, formats::{FormatOptions, FormatReader, Track}, io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
+    codecs::audio::AudioDecoderOptions, formats::{FormatOptions, FormatReader, Track, probe::Hint}, io::MediaSourceStream, meta::MetadataOptions,
 };
 use vorbis_rs::VorbisEncoderBuilder;
 
-use crate::bms_preview::errors::AudioError;
+use crate::bms_preview::errors::AudioError::{self, AudioDetailsError};
 
 const STEREO_CHANNELS: usize = 2;
 const RESAMPLING_CHUNK_SIZE: usize = 1024;
@@ -78,25 +78,19 @@ impl Probe {
 
         // Probe audio information
         let probed =
-            symphonia::default::get_probe().format(&hint, mss, &format_opts, &metadata_opts)?;
-
-        let format = probed.format;
-        let track = format.default_track().unwrap();
+            symphonia::default::get_probe().probe(&hint, mss, format_opts, metadata_opts)?;
+            
+        let track = probed.default_track(symphonia::core::formats::TrackType::Audio).unwrap();
 
         Ok(Probe {
             track: track.clone(),
-            format,
+            format: probed,
         })
     }
 
     /// Get the length of an audio file.
     pub fn get_length(&self) -> Option<f64> {
-        let codec = &self.track.codec_params;
-        let Some(frames) = codec.n_frames else {
-            return None;
-        };
-
-        Some(codec.time_base?.calc_time(frames).frac)
+        Some(self.track.time_base?.calc_duration(self.track.duration?)?.as_secs_f64())
     }
 }
 
@@ -147,89 +141,82 @@ impl StereoAudio {
 
     /// Load stereo audio from probed data.
     pub fn load(mut probe: Probe) -> Result<Self, AudioError> {
-        let decoder_opts: DecoderOptions = Default::default();
+        let decoder_opts: AudioDecoderOptions = Default::default();
 
+        let codec_params = probe.track.codec_params.ok_or(AudioDetailsError())?;
+        let audio_params = codec_params.audio().ok_or(AudioDetailsError())?;
+        
         // Get vital codec information
-        let channels = probe
-            .track
-            .codec_params
+        let channels = audio_params
             .channels
+            .as_ref()
             .ok_or(AudioError::MissingCodecInfo())?
             .count();
-        let sample_rate = probe
-            .track
-            .codec_params
+        let sample_rate = audio_params
             .sample_rate
             .ok_or(AudioError::MissingCodecInfo())?;
 
         // Setup decoder
         let mut decoder =
-            symphonia::default::get_codecs().make(&probe.track.codec_params, &decoder_opts)?;
+            symphonia::default::get_codecs().make_audio_decoder(audio_params, &decoder_opts)?;
 
         let track_id = probe.track.id;
 
         let mut output: Vec<StereoSample> = Vec::new();
-        let mut buffer: Option<SampleBuffer<f32>> = None;
+        let mut buffer = vec![];
 
         loop {
             // Get the next packet
-            let packet = match probe.format.next_packet() {
+            let packet_opt = match probe.format.next_packet() {
                 Ok(p) => p,
-                Err(_) => break,
+                Err(err) => return Err(AudioError::DecodingError(err)),
             };
 
-            // In theory, the default track should be all that matters.
-            // I'm not sure if there's an edge case here. I'm inclined to assume
-            // BMS also only cares about default tracks, though.
-            if packet.track_id() != track_id {
-                continue;
-            }
-
-            // Decode the packet and add it to the buffer.
-            match decoder.decode(&packet) {
-                Ok(audio_buf) => {
-                    // If the buffer doesn't exist, we initialize it.
-                    if buffer.is_none() {
-                        let spec = *audio_buf.spec();
-                        let duration = audio_buf.capacity() as u64;
-
-                        buffer = Some(SampleBuffer::<f32>::new(duration, spec));
-                    }
-
-                    // It definitely exists at this point, so we copy the data into the buffer.
-                    if let Some(buf) = &mut buffer {
-                        buf.copy_interleaved_ref(audio_buf);
-                        let samples = buf.samples();
-                        let count = samples.len();
+            if let Some(packet) = packet_opt {
+                // In theory, the default track should be all that matters.
+                // I'm not sure if there's an edge case here. I'm inclined to assume
+                // BMS also only cares about default tracks, though.
+                if packet.track_id != track_id {
+                    continue;
+                }
+    
+                // Decode the packet and add it to the buffer.
+                match decoder.decode(&packet) {
+                    Ok(audio_buf) => {
+                        // It definitely exists at this point, so we copy the data into the buffer.
+                        audio_buf.copy_to_vec_interleaved(&mut buffer);
+                        let samples = audio_buf.samples_interleaved();
 
                         // Reserve vector space to avoid too many allocations.
-                        output.reserve(count);
-                        for i in (0..count).step_by(channels) {
+                        output.reserve(samples);
+                        for i in (0..samples).step_by(channels) {
                             // If the audio file is mono, we'll just add it to both channels.
                             if channels == 1 {
                                 output.push(StereoSample {
-                                    left: samples[i],
-                                    right: samples[i],
+                                    left: buffer[i],
+                                    right: buffer[i],
                                 });
                             } else {
                                 // If the audio file isn't mono, we'll just take stereo channels.
                                 // For surround sound, this is probably fine, but not tested.
                                 output.push(StereoSample {
-                                    left: samples[i],
-                                    right: samples[i + 1],
+                                    left: buffer[i],
+                                    right: buffer[i + 1],
                                 });
                             }
                         }
                     }
+                    Err(symphonia::core::errors::Error::DecodeError(_)) => (),
+                    Err(_) => break,
                 }
-                Err(symphonia::core::errors::Error::DecodeError(_)) => (),
-                Err(_) => break,
+            } else {
+                break;
             }
         }
 
         Ok(Self {
             buffer: output,
-            sample_rate,
+            sample_rate: sample_rate,
         })
     }
 
@@ -240,7 +227,6 @@ impl StereoAudio {
             self.sample_rate as usize,
             desired_rate as usize,
             RESAMPLING_CHUNK_SIZE,
-            RESAMPLING_SUB_CHUNKS,
             STEREO_CHANNELS,
             FixedSync::Input,
         )?;

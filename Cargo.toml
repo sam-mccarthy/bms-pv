@@ -9,14 +9,14 @@ bms-rs = { git = "https://github.com/naroxeno/bms-rs", features = ["bmson"], rev
 serde_json = "1.0.154"
 clap = { version = "4.5.53", features = ["derive"] }
 encoding_rs = "0.8.35"
-chardetng = "0.1.17"
-symphonia = { version = "0.5.5", features = ["opt-simd"]}
+chardetng = "1.0.0"
+symphonia = { version = "0.6.1", features = ["opt-simd"]}
 vorbis_rs = { version = "0.5.5", features = ["stream-serial-rng"] }
-rubato = "1.0.0"
-audioadapter-buffers = "2.0.0"
-itertools = "0.14.0"
+rubato = "5.1.1"
+audioadapter-buffers = "5.2.0"
+itertools = "0.16.0"
 log = "0.4.29"
 thiserror = "2.0.17"
 rayon = "1.11.0"
-walkdir = "2.5.0"
+walkdir = "3.1.1"
 colored = "3.0.0"
