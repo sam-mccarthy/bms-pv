@@ -22,19 +22,27 @@ pub enum RendererError {
     #[error("failed to parse bms file: {0}")]
     BMSParsingError(#[from] SourceRangeMixin<ParseError>),
     #[error("failed to parse bmson file")]
-    BMSONParsingError(),
+    BMSONParsingError(#[from] serde_json::Error),
+    #[error("failed to get last note for length approximation")]
+    BMSLastNoteError(),
     #[error("failed to read bms file: {0}")]
     FileNotFound(#[from] io::Error),
     #[error("path failure while processing")]
     BMSPathError(),
+    #[error("audio error: {0}")]
+    AudioError(#[from] AudioError),
 }
 
 #[derive(Error, Debug)]
 pub enum AudioError {
-    #[error("mismatched sample rate")]
-    MismatchedSampleRate(),
     #[error("failed to find audio file")]
     FileNotFound(),
+    #[error("failed to get audio details")]
+    AudioDetailsError(),
+    #[error("failed to get probe")]
+    ProbeMissingError(),
+    #[error("failed to cache audio")]
+    AudioCacheError(),
     #[error("failed to get vital codec info")]
     MissingCodecInfo(),
     #[error("invalid codec info")]

@@ -4,6 +4,7 @@ pub use renderer::Renderer;
 
 mod errors;
 mod stereo_audio;
+mod stereo_cache;
 
 pub use clap::Parser;
 

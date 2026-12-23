@@ -9,12 +9,7 @@ use audioadapter_buffers::direct::SequentialSliceOfVecs;
 use itertools::Itertools;
 use rubato::{Fft, FixedSync, Resampler};
 use symphonia::core::{
-    audio::SampleBuffer,
-    codecs::DecoderOptions,
-    formats::{FormatOptions, FormatReader, Track},
-    io::MediaSourceStream,
-    meta::MetadataOptions,
-    probe::Hint,
+    audio::SampleBuffer, codecs::DecoderOptions, formats::{FormatOptions, FormatReader, Track}, io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
 };
 use vorbis_rs::VorbisEncoderBuilder;
 
@@ -143,7 +138,7 @@ impl StereoAudio {
     /// Create a blank stereo audio of a certain length.
     pub fn new(length: f64, sample_rate: u32) -> Self {
         let samples = length * sample_rate as f64;
-        
+
         Self {
             buffer: vec![Default::default(); samples as usize + 1],
             sample_rate: sample_rate,
@@ -239,11 +234,7 @@ impl StereoAudio {
     }
 
     /// Resample the audio buffer to a desired sample rate.
-    pub fn resample(&mut self, desired_rate: usize) -> Result<(), AudioError> {
-        if self.sample_rate == desired_rate as u32 {
-            return Ok(());
-        }
-
+    pub fn resample(&self, desired_rate: usize) -> Result<StereoAudio, AudioError> {
         // Setup resampler.
         let mut resampler = Fft::<f32>::new(
             self.sample_rate as usize,
@@ -282,17 +273,20 @@ impl StereoAudio {
         // Collect the resampled data back into our buffer.
         let left_out = &output[0];
         let right_out = &output[1];
-        self.buffer = left_out
-            .iter()
-            .zip(right_out.iter())
-            .map(|(left, right)| StereoSample {
-                left: *left,
-                right: *right,
-            })
-            .collect();
-        self.sample_rate = desired_rate as u32;
 
-        Ok(())
+        Ok(
+            StereoAudio {
+                buffer: left_out
+                    .iter()
+                    .zip(right_out.iter())
+                    .map(|(left, right)| StereoSample {
+                        left: *left,
+                        right: *right,
+                    })
+                    .collect(),
+                sample_rate: desired_rate as u32
+            }
+        )
     }
 
     pub fn fade(&mut self, fade_in_time: f64, fade_out_time: f64) {
@@ -320,10 +314,13 @@ impl StereoAudio {
             });
     }
 
-    pub fn add(&mut self, rhs: &StereoAudio, offset: f64) -> Result<(), AudioError> {
+    pub fn add(&mut self, rhs: &StereoAudio, offset: f64, volume: f32) -> Result<(), AudioError> {
         // We can't add two audios with different sample rates without resampling.
+        let mut right_audio = rhs;
+        let resample;
         if self.sample_rate != rhs.sample_rate {
-            return Err(AudioError::MismatchedSampleRate());
+            resample = rhs.resample(self.sample_rate as usize)?;
+            right_audio = &resample;
         }
 
         // Get the offset in samples of the audio to add, with respect to Self.
@@ -345,16 +342,16 @@ impl StereoAudio {
         }
 
         // Ensure that the offsets are within bounds
-        if dst_offset >= self.buffer.len() || src_offset >= rhs.buffer.len() {
+        if dst_offset >= self.buffer.len() || src_offset >= right_audio.buffer.len() {
             return Ok(());
         }
 
         // Iterate over the two zipped slices and add samples accordingly.
         self.buffer[dst_offset..]
             .iter_mut()
-            .zip(&rhs.buffer[src_offset..])
+            .zip(&right_audio.buffer[src_offset..])
             .for_each(|(left, right)| {
-                *left += *right;
+                *left += *right * volume;
             });
 
         Ok(())
@@ -372,7 +369,7 @@ impl StereoAudio {
         });
     }
 
-    pub fn encode(&mut self, path: impl AsRef<Path>, mono: bool) -> Result<(), AudioError> {
+    pub fn encode(&self, path: impl AsRef<Path>, mono: bool) -> Result<(), AudioError> {
         // If we're encoding in mono, we'll need to tell the encoder.
         let channels = if mono { 1 } else { 2 };
         // Open the output file and setup the encoder to encode into it.
@@ -428,15 +425,6 @@ impl StereoAudio {
 
                 encoder.encode_audio_block(block)?;
             }
-        }
-
-        Ok(())
-    }
-
-    /// Match the sample rate of the passed audio via resampling.
-    pub fn match_sample_rate(&mut self, rhs: &StereoAudio) -> Result<(), AudioError> {
-        if self.sample_rate != rhs.sample_rate {
-            self.resample(rhs.sample_rate as usize)?;
         }
 
         Ok(())
