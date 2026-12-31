@@ -126,8 +126,10 @@ impl Renderer {
             }
 
             if render.sample_rate == 1 {
-                let Ok(sample_rate) = audio_cache.get_sample_rate(&path) else {
-                    return;
+                let Some(sample_rate) = args.sample_rate.or_else(||{
+                    audio_cache.get_sample_rate(&path).ok()
+                }) else {
+                    return
                 };
 
                 render = StereoAudio::new(end - start, sample_rate);
