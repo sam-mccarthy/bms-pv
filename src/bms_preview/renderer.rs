@@ -1,7 +1,7 @@
 use crate::bms_preview::Args;
 use crate::bms_preview::errors::*;
+use crate::bms_preview::stereo_audio::Probe;
 use crate::bms_preview::stereo_audio::StereoAudio;
-use crate::bms_preview::stereo_cache::StereoCache;
 
 use bms_rs::bms::model::Bms;
 use bms_rs::bms::prelude::KeyLayoutBeat;
@@ -10,13 +10,20 @@ use bms_rs::bmson::Bmson;
 use bms_rs::chart::event::BmsEvent::{BgmVolumeChange, KeyVolumeChange};
 use bms_rs::chart::event::ChartEvent;
 use bms_rs::chart::process::Process;
+use bms_rs::chart::process::WavId;
 use chardetng::EncodingDetector;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub struct Renderer {
     bms: Bms,
     base_path: PathBuf,
+}
+
+pub struct AudioEvent {
+    time: f64,
+    volume: f64,
 }
 
 impl Renderer {
@@ -66,7 +73,7 @@ impl Renderer {
         let mut bgm_volume = 1.0;
         let mut key_volume = 1.0;
 
-        let mut audio_cache = StereoCache::new();
+        let mut audio_events: HashMap<WavId, Vec<AudioEvent>> = HashMap::new();
 
         // Create a new stereo buffer for our preview.
         let mut render = StereoAudio::new(0.0, 1);
@@ -105,43 +112,63 @@ impl Renderer {
                 },
                 _ => return,
             };
-
-            let Some(name) = chart.audio_files().get(wav) else {
-                return;
-            };
-
-            let path = self.base_path.join(name);
+            
             let time = event.activate_time.as_secs_f64();
 
             if time > end {
                 return;
             }
 
-            let Ok(length) = audio_cache.get_length(&path) else {
-                return;
-            };
-
-            if time + length < start {
-                return;
+            let event = AudioEvent { time, volume };
+            
+            if let Some(events_vec) = audio_events.get_mut(wav) {
+                events_vec.push(event);
+            } else {
+                audio_events.insert(*wav, vec![event]);
             }
+        });
+
+        for (wav, events_vec) in audio_events {
+            let Some(name) = chart.audio_files().get(&wav) else {
+                continue
+            };
+            let path = self.base_path.join(name);
+            
+            let mut probe = Probe::new(path)?;
+            let length = probe.get_length().ok_or(AudioError::AudioDetailsError())?;
 
             if render.sample_rate == 1 {
-                let Some(sample_rate) = args.sample_rate.or_else(||{
-                    audio_cache.get_sample_rate(&path).ok()
-                }) else {
-                    return
-                };
+                let sample_rate = args.sample_rate.or_else(||{
+                    probe
+                        .track
+                        .codec_params
+                        .as_ref()?
+                        .audio()
+                        .as_ref()?
+                        .sample_rate
+                        .clone()
+                }).ok_or(AudioError::AudioDetailsError())?;
 
                 render = StereoAudio::new(end - start, sample_rate);
             }
 
-            let Ok(audio) = audio_cache.get(&path) else {
-                return;
-            };
+            let mut audio_opt: Option<StereoAudio> = None;
 
-            let _ = render.add(&audio, time - start, volume as f32);
-        });
+            for AudioEvent { time, volume } in events_vec {
+                if time + length < start {
+                    continue
+                }
+                
+                if audio_opt.is_none() {
+                    audio_opt = Some(StereoAudio::load(&mut probe)?);
+                }
 
+                if let Some(audio) = &audio_opt {
+                    render.add(&audio, time - start, volume as f32)?;
+                };
+            }
+        }
+        
         // Fade the start and end, set the volume, and output the final preview audio.
         render.fade(args.fade_in, args.fade_out);
         render.attenuate(args.volume / 100.0);

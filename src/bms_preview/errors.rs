@@ -42,10 +42,6 @@ pub enum AudioError {
     FileNotFound(),
     #[error("failed to get audio details")]
     AudioDetailsError(),
-    #[error("failed to get probe")]
-    ProbeMissingError(),
-    #[error("failed to cache audio")]
-    AudioCacheError(),
     #[error("failed to get vital codec info")]
     MissingCodecInfo(),
     #[error("invalid codec info")]

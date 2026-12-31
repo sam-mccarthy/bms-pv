@@ -146,10 +146,10 @@ impl StereoAudio {
     }
 
     /// Load stereo audio from probed data.
-    pub fn load(mut probe: Probe) -> Result<Self, AudioError> {
+    pub fn load(probe: &mut Probe) -> Result<Self, AudioError> {
         let decoder_opts: AudioDecoderOptions = Default::default();
 
-        let codec_params = probe.track.codec_params.ok_or(AudioDetailsError())?;
+        let codec_params = probe.track.codec_params.as_ref().ok_or(AudioDetailsError())?;
         let audio_params = codec_params.audio().ok_or(AudioDetailsError())?;
 
         // Get vital codec information
