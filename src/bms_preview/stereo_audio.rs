@@ -359,6 +359,31 @@ impl StereoAudio {
         });
     }
 
+    // Audio limiter based on https://github.com/exch-bms2/beatoraja/blob/8223d/src/bms/player/beatoraja/audio/OutputLimiter.java#L30
+    pub fn limit(&mut self) {
+        const CEILING: f32 = 0.98;
+        const RELEASE_SECONDS: f32 = 0.15;
+
+        let release = 1.0 - (-1.0 / (RELEASE_SECONDS * self.sample_rate as f32)).exp();
+        let mut gain: f32 = 1.0;
+
+        self.buffer.iter_mut().for_each(|sample | {
+            let peak = sample.left.max(sample.right);
+            if peak * gain > CEILING {
+                gain = CEILING / peak;
+            }
+
+            if gain < 1.0 {
+                *sample *= gain;
+                gain += (1.0 - gain) * release;
+                
+                if 1.0 - gain < 1e-6 {
+                    gain = 1.0;
+                }
+            }
+        });
+    }
+    
     pub fn encode(&self, path: impl AsRef<Path>, mono: bool) -> Result<(), AudioError> {
         // If we're encoding in mono, we'll need to tell the encoder.
         let channels = if mono { 1 } else { 2 };

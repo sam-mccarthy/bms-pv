@@ -143,6 +143,7 @@ impl Renderer {
         // Fade the start and end, set the volume, and output the final preview audio.
         render.fade(args.fade_in, args.fade_out);
         render.attenuate(args.volume / 100.0);
+        render.limit();
         render.encode(preview_path, args.mono_audio)?;
 
         Ok(())
