@@ -299,7 +299,7 @@ impl StereoAudio {
             .rev()
             .zip(0..out_samples)
             .for_each(|(sample, i)| {
-                let ratio = i as f32 / in_samples as f32;
+                let ratio = i as f32 / out_samples as f32;
                 *sample *= ratio;
             });
     }
