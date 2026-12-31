@@ -10,4 +10,4 @@ The current popular option ([MikiraSora/BmsPreviewAudioGenerator](https://github
 
 The [bms-bounce](https://github.com/approvers/bms-bounce) project was used as reference for calculating the timing of notes from seconds.
 The [bms-rs](https://github.com/MikuroXina/bms-rs) project has been invaluable in writing this project, and is used for processing .bms files.
-[vorbis-rs](ComunidadAylas/vorbis-rs) made the .ogg encoding much easier than it otherwise seemed to be.
+[vorbis-rs](https://github.com/ComunidadAylas/vorbis-rs) made the .ogg encoding much easier than it otherwise seemed to be.
