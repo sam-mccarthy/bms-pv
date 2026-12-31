@@ -24,6 +24,8 @@ pub enum RendererError {
     BMSParsingError(#[from] SourceRangeMixin<ParseError>),
     #[error("failed to parse bmson file")]
     BMSONParsingError(#[from] serde_json::Error),
+    #[error("failed to process chart")]
+    ChartProcessingError(#[from] bms_rs::bms::prelude::PlayingError),
     #[error("failed to get last note for length approximation")]
     BMSLastNoteError(),
     #[error("failed to read bms file: {0}")]
@@ -54,6 +56,8 @@ pub enum AudioError {
     InvalidAudioSize(#[from] SizeError),
     #[error("resampler error: {0}")]
     ResamplerError(#[from] ResampleError),
+    #[error("failed to convert to mono")]
+    MonoConversionError(),
     #[error("I/O error: {0}")]
     IOError(#[from] io::Error),
     #[error("audio decoder error: {0}")]

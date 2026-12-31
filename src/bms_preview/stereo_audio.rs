@@ -81,7 +81,7 @@ impl Probe {
 
         let track = probed
             .default_track(symphonia::core::formats::TrackType::Audio)
-            .unwrap();
+            .ok_or(AudioError::AudioDetailsError())?;
 
         Ok(Probe {
             track: track.clone(),
@@ -409,8 +409,7 @@ impl StereoAudio {
                     .iter()
                     .zip(right_chunk)
                     .map(|(lhs, rhs)| (lhs + rhs) / 2.0)
-                    .collect_array()
-                    .unwrap();
+                    .collect_array().ok_or(AudioError::MonoConversionError())?;
                 let block = &[average];
 
                 encoder.encode_audio_block(block)?;

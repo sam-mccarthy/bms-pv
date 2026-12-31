@@ -39,7 +39,7 @@ impl Renderer {
             return Ok(());
         }
 
-        let chart = Process::<KeyLayoutBeat>::process(&self.bms).unwrap();
+        let chart = Process::<KeyLayoutBeat>::process(&self.bms)?;
         let approx_length = chart
             .events()
             .as_events()
@@ -190,7 +190,7 @@ impl Renderer {
 
         Ok(Self {
             bms,
-            base_path: path_ref.parent().unwrap().to_path_buf(),
+            base_path: path_ref.parent().ok_or(RendererError::BMSPathError())?.to_path_buf(),
         })
     }
 }
