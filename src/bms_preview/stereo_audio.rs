@@ -304,7 +304,7 @@ impl StereoAudio {
             });
     }
 
-    pub fn add(&mut self, rhs: &StereoAudio, offset: f64, volume: f32) -> Result<(), AudioError> {
+    pub fn add(&mut self, rhs: &StereoAudio, offset: f64, volume: f32, length: f64) -> Result<(), AudioError> {
         // We can't add two audios with different sample rates without resampling.
         let mut right_audio = rhs;
         let resample;
@@ -336,10 +336,12 @@ impl StereoAudio {
             return Ok(());
         }
 
+        let end_cutoff = self.time_to_samples(length).max(src_offset as isize).min(right_audio.buffer.len() as isize) as usize;
+        
         // Iterate over the two zipped slices and add samples accordingly.
         self.buffer[dst_offset..]
             .iter_mut()
-            .zip(&right_audio.buffer[src_offset..])
+            .zip(&right_audio.buffer[src_offset..end_cutoff])
             .for_each(|(left, right)| {
                 *left += *right * volume;
             });

@@ -12,6 +12,7 @@ use bms_rs::chart::event::ChartEvent;
 use bms_rs::chart::process::Process;
 use bms_rs::chart::process::WavId;
 use chardetng::EncodingDetector;
+use itertools::Itertools;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -153,18 +154,28 @@ impl Renderer {
             }
 
             let mut audio_opt: Option<StereoAudio> = None;
-
-            for AudioEvent { time, volume } in events_vec {
-                if time + length < start {
-                    continue
+            let mut sorted_events = events_vec
+                .iter()
+                .sorted_by(|a, b| {
+                    a.time.total_cmp(&b.time)
+                })
+                .peekable();
+                
+            while let Some(event) = sorted_events.next() {
+                if event.time + length < start {
+                    continue;
                 }
                 
                 if audio_opt.is_none() {
-                    audio_opt = Some(StereoAudio::load(&mut probe)?);
+                    audio_opt = StereoAudio::load(&mut probe).ok();
                 }
 
+                let len = sorted_events
+                    .peek()
+                    .map_or(length, |next_event| next_event.time - event.time);
+                
                 if let Some(audio) = &audio_opt {
-                    render.add(&audio, time - start, volume as f32)?;
+                    render.add(&audio, event.time - start, event.volume as f32, len)?;
                 };
             }
         }
